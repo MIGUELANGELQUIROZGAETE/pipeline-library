@@ -1,0 +1,28 @@
+rules:
+  - id: lab.sql-concat
+    languages: [java]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Consulta SQL armada concatenando texto y enviada a JDBC/JPA: es inyección SQL.
+      Usa parámetros (? o :nombre) en vez de concatenar valores.
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 - Injection"
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: '"..." + $X'
+              - pattern: String.format("...", ...)
+              - pattern: '"...".formatted(...)'
+          # Concatenar dos literales no mete datos externos.
+          - pattern-not: '"..." + "..."'
+    pattern-sinks:
+      # Solo el primer argumento (el SQL), no los parámetros.
+      - patterns:
+          - pattern: $Q.$M($SQL, ...)
+          - focus-metavariable: $SQL
+          - metavariable-regex:
+              metavariable: $M
+              regex: '^(createQuery|createNativeQuery|prepareStatement|prepareCall|executeQuery|executeUpdate|execute|addBatch|query|queryForObject|queryForList|queryForMap|queryForRowSet|update|batchUpdate)$'

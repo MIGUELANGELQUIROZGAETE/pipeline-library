@@ -1,0 +1,151 @@
+# Pod de build: un contenedor por herramienta, todas las imágenes fijadas por versión y digest.
+# Comparten el workspace (el plugin kubernetes lo monta en /home/jenkins/agent) y corren como uid 1000.
+# Los límites suman 12 Gi / 12 CPU para la cuota de ci-agents, pero solo trabaja una herramienta a la vez.
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app: lab-ci-build
+spec:
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  initContainers:
+    # Las cachés (hostPath) nacen como root: se entregan al uid 1000 solo cuando hace falta.
+    - name: cache-perms
+      image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+      command:
+        - sh
+        - -c
+        - 'for d in /cache/*; do [ "$(stat -c %u "$d")" = 1000 ] || chown -R 1000:1000 "$d"; done'
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+      resources:
+        requests: {cpu: 10m, memory: 16Mi}
+        limits: {cpu: 200m, memory: 64Mi}
+      volumeMounts:
+        - {name: cache-trivy, mountPath: /cache/trivy}
+        - {name: cache-maven, mountPath: /cache/m2}
+        - {name: cache-tools, mountPath: /cache/tools}
+  containers:
+    - name: jnlp
+      image: jenkins/inbound-agent:3396.ve02b_5cde31b_2-5-jdk21@sha256:38be636e3564556ded40bf0a1bcac52fd5c10e18e45997094cb4819e7bef6234
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: 500m, memory: 512Mi}
+
+    # Build y pruebas Java 25 (sistemas sanos).
+    - name: maven
+      image: maven:3.10.2-eclipse-temurin-25@sha256:b4410cb65ff3657c711920266bb61a6aa66604e844a60de1524410bf90c30a3e
+      command: [cat]
+      tty: true
+      env:
+        - {name: HOME, value: /tmp}
+        - {name: MAVEN_ARGS, value: "-B -ntp -Dmaven.repo.local=/cache/m2"}
+      resources:
+        requests: {cpu: 200m, memory: 512Mi}
+        limits: {cpu: "2", memory: 2Gi}
+      volumeMounts:
+        - {name: cache-maven, mountPath: /cache/m2}
+
+    # Build y pruebas Java 8 (runtime: java8, sistemas heredados).
+    - name: maven8
+      image: maven:3.10.2-eclipse-temurin-8@sha256:3f420db25d46b8dfca245b45949f5e042ced41d83bd30f8e4fa51ddd6d89f7a3
+      command: [cat]
+      tty: true
+      env:
+        - {name: HOME, value: /tmp}
+        - {name: MAVEN_ARGS, value: "-B -ntp -Dmaven.repo.local=/cache/m2"}
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {cpu: "1", memory: 1Gi}
+      volumeMounts:
+        - {name: cache-maven, mountPath: /cache/m2}
+
+    - name: node
+      image: node:24.23.0-alpine3.24@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+      command: [cat]
+      tty: true
+      env:
+        - {name: HOME, value: /tmp}
+        - {name: CI, value: "true"}
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "2", memory: 1536Mi}
+
+    - name: gitleaks
+      image: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+      command: [cat]
+      tty: true
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {cpu: 500m, memory: 384Mi}
+
+    # Opengrep no publica imagen: se usa una base Debian con git y curl (la del agente, ya descargada)
+    # y scan.sh baja el binario fijado por sha256 a la caché.
+    - name: opengrep
+      image: jenkins/inbound-agent:3396.ve02b_5cde31b_2-5-jdk21@sha256:38be636e3564556ded40bf0a1bcac52fd5c10e18e45997094cb4819e7bef6234
+      command: [cat]
+      tty: true
+      env:
+        - {name: HOME, value: /tmp}
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 1Gi}
+      volumeMounts:
+        - {name: cache-tools, mountPath: /cache/tools}
+
+    - name: sonar
+      image: sonarsource/sonar-scanner-cli:12.5.0.4351_8.5.0@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84
+      command: [cat]
+      tty: true
+      env:
+        - {name: SONAR_USER_HOME, value: /tmp/.sonar}
+        - {name: SONAR_SCANNER_OPTS, value: "-Xmx768m"}
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 1Gi}
+
+    - name: trivy
+      image: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+      command: [cat]
+      tty: true
+      env:
+        - {name: HOME, value: /tmp}
+        - {name: TRIVY_CACHE_DIR, value: /cache/trivy}
+        - {name: TRIVY_NO_PROGRESS, value: "true"}
+      resources:
+        requests: {cpu: 100m, memory: 256Mi}
+        limits: {cpu: "1", memory: 1536Mi}
+      volumeMounts:
+        - {name: cache-trivy, mountPath: /cache/trivy}
+        # Trivy lee los pom (padres y BOM) del repo Maven que dejó el build, en vez de bajarlos de Maven Central
+        # (que responde 429 si se le piden muchos de golpe). Va con --offline-scan.
+        - {name: cache-maven, mountPath: /tmp/.m2/repository, readOnly: true}
+
+    # BuildKit rootless: construye imágenes sin docker.sock ni privilegios. Ver README (sección BuildKit).
+    - name: buildkit
+      image: moby/buildkit:v0.35.1-rootless@sha256:7d02292556e66feea6d2d89b7ec143503b57e4f59a4efc6b7ece8547e4d3e5be
+      command: [cat]
+      tty: true
+      env:
+        - {name: BUILDKITD_FLAGS, value: --oci-worker-no-process-sandbox}
+      securityContext:
+        seccompProfile:
+          type: Unconfined
+      resources:
+        requests: {cpu: 200m, memory: 512Mi}
+        limits: {cpu: "2", memory: 3Gi}
+      volumeMounts:
+        - {name: buildkit-state, mountPath: /home/user/.local/share/buildkit}
+  volumes:
+    - name: cache-trivy
+      persistentVolumeClaim: {claimName: ci-cache-trivy}
+    - name: cache-maven
+      persistentVolumeClaim: {claimName: ci-cache-maven}
+    - name: cache-tools
+      persistentVolumeClaim: {claimName: ci-cache-tools}
+    - name: buildkit-state
+      emptyDir: {}

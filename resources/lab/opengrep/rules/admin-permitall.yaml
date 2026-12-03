@@ -1,0 +1,21 @@
+rules:
+  - id: lab.admin-permitall
+    languages: [java]
+    severity: ERROR
+    message: >-
+      La ruta de administración $P queda abierta con permitAll(): cualquiera puede llamarla sin autenticarse.
+      Exige autenticación o un rol (authenticated(), hasRole("ADMIN")).
+    metadata:
+      category: security
+      cwe: "CWE-862: Missing Authorization"
+      owasp: "A01:2021 - Broken Access Control"
+    patterns:
+      - pattern-either:
+          - pattern: $X.requestMatchers(..., $P, ...).permitAll()
+          - pattern: $X.antMatchers(..., $P, ...).permitAll()
+          - pattern: $X.mvcMatchers(..., $P, ...).permitAll()
+          - pattern: $X.requestMatchers(..., new AntPathRequestMatcher($P, ...), ...).permitAll()
+      # Un segmento /admin en cualquier lugar de la ruta: "/admin/**", "/api/admin/**", "/api/v1/admin/users".
+      - metavariable-regex:
+          metavariable: $P
+          regex: '^"[^"]*/admin(/[^"]*)?"$'
