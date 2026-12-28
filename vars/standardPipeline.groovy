@@ -40,7 +40,8 @@ private void runGates(Map ctx) {
         checkout scm
         sh 'mkdir -p ci-reports'
         ctx.sha = sh(returnStdout: true, script: 'git rev-parse --short=8 HEAD').trim()
-        ctx.tmp = pwd(tmp: true)
+        // Sin '@' (<workspace>@tmp): trivy image --input lo lee como ruta@digest y no encuentra la imagen.
+        ctx.tmp = pwd(tmp: true).replace('@', '_')
         ctx.lab = labResources()
         Map found = catalog()
         ctx.system = found.system
