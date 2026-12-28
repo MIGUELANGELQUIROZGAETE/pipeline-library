@@ -65,9 +65,10 @@ private String scannerArgs(Map ctx, Component c, String key) {
         args += ['-Dsonar.sources=.', '-Dsonar.exclusions=node_modules/**,dist/**,coverage/**,**/*.spec.ts',
                  '-Dsonar.javascript.lcov.reportPaths=coverage/**/lcov.info']
     }
-    String sarif = "ci-reports/opengrep-${c.name}.sarif"
+    // Ruta absoluta: esto corre dentro de dir(c.path) y ci-reports está en la raíz del workspace.
+    String sarif = "${env.WORKSPACE}/ci-reports/opengrep-${c.name}.sarif"
     if (fileExists(sarif)) {
-        args << "-Dsonar.sarifReportPaths=${env.WORKSPACE}/${sarif}".toString()
+        args << "-Dsonar.sarifReportPaths=${sarif}".toString()
     }
     return args.join(' ')
 }
