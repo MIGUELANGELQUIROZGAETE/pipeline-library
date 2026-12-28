@@ -40,9 +40,9 @@ private void runGates(Map ctx) {
         checkout scm
         sh 'mkdir -p ci-reports'
         ctx.sha = sh(returnStdout: true, script: 'git rev-parse --short=8 HEAD').trim()
-        // Sin '@' (<workspace>@tmp): trivy image --input lo lee como ruta@digest y no encuentra la imagen.
+        // Sin '@' (<workspace>@tmp): trivy image --input lo lee como ruta@digest y Opengrep lo quita del id de las reglas.
         ctx.tmp = pwd(tmp: true).replace('@', '_')
-        ctx.lab = labResources()
+        ctx.lab = labResources(ctx.tmp)
         Map found = catalog()
         ctx.system = found.system
         ctx.components = found.components

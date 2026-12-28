@@ -8,8 +8,8 @@ def labRules() {
     return ['admin-permitall', 'sql-concat']
 }
 
-def call() {
-    String dir = "${pwd(tmp: true)}/lab"
+def call(String tmp) {
+    String dir = "${tmp}/lab"
     writeFile file: "${dir}/opengrep/scan.sh", text: libraryResource('lab/opengrep/scan.sh')
     for (rule in labRules()) {
         writeFile file: "${dir}/opengrep/rules/${rule}.yaml", text: libraryResource("lab/opengrep/rules/${rule}.yaml")
