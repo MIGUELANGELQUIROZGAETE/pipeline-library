@@ -47,6 +47,7 @@ Se decide en un solo lugar: `vars/gatePolicy.groovy`.
 La librería asume `docs/guides/convenciones-sistemas.md`:
 
 - `catalog-info.yaml` en la raíz. Soporta los tipos `springboot` y `angular`. Los demás se omiten con un mensaje claro y sus gates quedan como `SKIPPED` (la imagen se construye igual si hay `Dockerfile`).
+- Los componentes `angular` con pruebas necesitan `@vitest/coverage-v8` en `devDependencies`: el build genera el lcov que lee SonarQube.
 - Un `Dockerfile` por componente, en la carpeta indicada por `path`.
 - `runtime: java8` opcional en un componente `springboot`: usa el contenedor Maven con JDK 8. Si no se declara, un `pom.xml` con `<java.version>1.8</java.version>` también lo activa.
 - `.trivyignore.yaml` opcional en la raíz: Trivy lo respeta (cada excepción con `statement` y `expired_at`).

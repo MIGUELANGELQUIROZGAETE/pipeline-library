@@ -5,7 +5,8 @@ import lab.Component
  *   springboot: mvn verify en el contenedor maven (o maven8 si el componente es java8).
  *     Las pruebas *IntegrationTest / *IT usan Testcontainers y necesitan un daemon Docker, que el pod no tiene:
  *     se excluyen aquí (ver README).
- *   angular: npm ci + build + pruebas del proyecto (si el package.json las define).
+ *   angular: npm ci + build + pruebas del proyecto (si el package.json las define), con cobertura
+ *   lcov (el componente necesita @vitest/coverage-v8).
  */
 def call(Map ctx, Component c) {
     if (!c.supported()) {
@@ -31,5 +32,7 @@ private String buildCommand(Component c) {
     if (c.usesMaven()) {
         return "mvn verify -Dtest='!*IntegrationTest,!*IT' -Dsurefire.failIfNoSpecifiedTests=false"
     }
-    return 'npm ci && npm run --if-present build && npm run --if-present test -- --no-watch'
+    // El lcov queda en coverage/<proyecto>/lcov.info y lo lee gateSonar.
+    return 'npm ci && npm run --if-present build && ' +
+            'npm run --if-present test -- --no-watch --coverage --coverage-reporters=lcovonly'
 }

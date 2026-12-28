@@ -62,7 +62,8 @@ private String scannerArgs(Map ctx, Component c, String key) {
             args << '-Dsonar.java.source=8'
         }
     } else {
-        args += ['-Dsonar.sources=.', '-Dsonar.exclusions=node_modules/**,dist/**,coverage/**,**/*.spec.ts']
+        args += ['-Dsonar.sources=.', '-Dsonar.exclusions=node_modules/**,dist/**,coverage/**,**/*.spec.ts',
+                 '-Dsonar.javascript.lcov.reportPaths=coverage/**/lcov.info']
     }
     String sarif = "ci-reports/opengrep-${c.name}.sarif"
     if (fileExists(sarif)) {
