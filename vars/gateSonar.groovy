@@ -15,18 +15,24 @@ def call(Map ctx, Component c) {
     runGate(ctx, 'SonarQube', c.name) {
         int rc = 0
         String status = ''
+        boolean timedOut = false
         withSonarQubeEnv('sonarqube') {
             container('sonar') {
                 dir(c.path) {
-                    rc = sh(returnStatus: true, script: "sonar-scanner ${scannerArgs(ctx, c, key)}")
+                    // timeout del shell y no el step de Jenkins: así vencer es una falla del gate y respeta enforce/warn.
+                    rc = sh(returnStatus: true, script: "timeout -k 30 900 sonar-scanner ${scannerArgs(ctx, c, key)}")
                 }
             }
-            if (rc != 0) {
+            timedOut = rc == 124
+            if (rc != 0 && !timedOut) {
                 status = gateStatus(key)
             }
         }
         if (rc == 0) {
             return null
+        }
+        if (timedOut) {
+            return 'el análisis de SonarQube no terminó en 15 minutos'
         }
         return status == 'ERROR' ? "el Quality Gate de SonarQube quedó en ERROR (proyecto ${key})"
                                  : "el análisis de SonarQube falló (código ${rc}, estado del gate: ${status ?: 'desconocido'})"

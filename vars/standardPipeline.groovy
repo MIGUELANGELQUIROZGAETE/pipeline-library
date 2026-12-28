@@ -19,15 +19,16 @@ def call(Map cfg = [:]) {
         buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '5')),
         disableConcurrentBuilds()
     ])
-    timeout(time: 60, unit: 'MINUTES') {
-        timestamps {
-            podTemplate(yaml: libraryResource('lab/pod.yaml')) {
-                node(POD_LABEL) {
-                    try {
+    timestamps {
+        podTemplate(yaml: libraryResource('lab/pod.yaml')) {
+            node(POD_LABEL) {
+                try {
+                    // Dentro del node: la espera del pod no debe gastar el tiempo del build.
+                    timeout(time: 60, unit: 'MINUTES') {
                         runGates(ctx)
-                    } finally {
-                        finish(ctx)
                     }
+                } finally {
+                    finish(ctx)
                 }
             }
         }

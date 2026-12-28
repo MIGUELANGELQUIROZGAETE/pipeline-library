@@ -1,6 +1,6 @@
 # Pod de build: un contenedor por herramienta, todas las imágenes fijadas por versión y digest.
 # Comparten el workspace (el plugin kubernetes lo monta en /home/jenkins/agent) y corren como uid 1000.
-# Los límites suman 12 Gi / 12 CPU para la cuota de ci-agents, pero solo trabaja una herramienta a la vez.
+# Los límites suman 12,9 Gi / 11 CPU (cuota de ci-agents: 13 Gi / 12 CPU), pero solo trabaja una herramienta a la vez.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -106,7 +106,8 @@ spec:
         - {name: SONAR_SCANNER_OPTS, value: "-Xmx768m"}
       resources:
         requests: {cpu: 100m, memory: 256Mi}
-        limits: {cpu: "1", memory: 1Gi}
+        # Con 1 Gi el analizador JS/TS se queda pegado sin error (no hay OOM kill); su pico medido es 1,6 GB.
+        limits: {cpu: "1", memory: 2Gi}
 
     - name: trivy
       image: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
